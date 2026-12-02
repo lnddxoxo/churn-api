@@ -39,12 +39,12 @@ def sante() -> dict:
 
 @app.post("/predire")
 def predire(a: Abonne) -> dict:
-    t0 = time.perf_counter()  # noqa: F841  (utilisé après le TODO C1)
+    t0 = time.perf_counter()
     x = pd.DataFrame([a.model_dump()])[VARIABLES]
     proba = float(modele.predict_proba(x)[0, 1])
     risque = "eleve" if proba >= 0.5 else "faible"
     REQUETES.labels(resultat=risque).inc()
-    # TODO (C1) : enregistrer la durée de traitement dans l'histogramme LATENCE
+    LATENCE.observe(time.perf_counter() - t0)
     return {"probabilite_churn": round(proba, 4), "risque": risque, "version_app": VERSION}
 
 
