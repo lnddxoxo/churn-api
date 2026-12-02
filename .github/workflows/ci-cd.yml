@@ -83,6 +83,13 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"anciennete_mois":12,"recharge_mensuelle_fcfa":5000,"appels_service_client":3,"jours_inactifs":10,"data_go_mois":2.5,"nb_offres_souscrites":1}'
           docker rm -f fumee
+      - name: Analyse de vulnérabilités (Trivy)
+        run: |
+          TRIVY="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.76.2"
+          # rapport complet (HIGH et CRITICAL) pour information
+          $TRIVY image --no-progress --severity HIGH,CRITICAL churn-api:test
+          # bloquant : vulnérabilité critique pour laquelle un correctif existe
+          $TRIVY image --no-progress --skip-db-update --severity CRITICAL --ignore-unfixed --exit-code 1 churn-api:test
       - name: Publication sur GHCR
         uses: docker/build-push-action@v6
         with:
