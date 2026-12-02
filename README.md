@@ -3,7 +3,7 @@
 [![ci-cd-churn](https://github.com/lnddxoxo/churn-api/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/lnddxoxo/churn-api/actions/workflows/ci-cd.yml)
 
 API FastAPI qui estime la probabilité qu'un abonné résilie son offre, avec la chaîne de livraison complète :
-conteneur, intégration et livraison continues, supervision Prometheus et retour arrière par étiquette d'image.
+conteneur, intégration et livraison continues, supervision Prometheus et Grafana, et retour arrière par étiquette d'image.
 
 Binôme : Axelle LOGBO et Christopher TAPE – M2 Data Science & IA.
 
@@ -22,9 +22,11 @@ Binôme : Axelle LOGBO et Christopher TAPE – M2 Data Science & IA.
 | Analyse de sécurité | Trivy 0.76.2 | une vulnérabilité critique corrigible est trouvée dans l'image |
 | Publication | GHCR (`sha-xxxxxxx`, version, `latest`) | – |
 | Supervision | Prometheus + règles d'alerte | – |
+| Tableau de bord | Grafana 13.3.2 (provisionné par fichiers) | – |
 
 Le job `qualite` tourne à chaque push et pull request ; le job `image` seulement sur `main` et sur les étiquettes `v*.*.*`,
-en réutilisant le modèle validé par `qualite` (artefact du pipeline).
+en réutilisant le modèle validé par `qualite` (artefact du pipeline). La branche `main` est protégée :
+une pull request ne peut être fusionnée que si le job `qualite` réussit.
 
 ## Lancer en local
 
@@ -35,7 +37,8 @@ en réutilisant le modèle validé par `qualite` (artefact du pipeline).
 
 ## API et supervision
 
-    docker compose up -d --build        # API :8000, Prometheus :9090
+    cp .env.exemple .env                # puis choisir le mot de passe de Grafana
+    docker compose up -d --build        # API :8000, Prometheus :9090, Grafana :3000
     curl localhost:8000/sante
     python src/generer_trafic.py http://localhost:8000/predire 120
 
@@ -47,6 +50,16 @@ Requêtes PromQL utiles :
 | Latence p95 | `histogram_quantile(0.95, sum(rate(churn_latence_secondes_bucket[1m])) by (le))` |
 | Part de risque élevé | `sum(rate(churn_requetes_total{resultat="eleve"}[5m])) / sum(rate(churn_requetes_total[5m]))` |
 | Disponibilité | `up{job="churn-api"}` |
+
+## Tableau de bord Grafana (bonus)
+
+Grafana est lancé avec la composition et se configure tout seul au démarrage : la source de données
+Prometheus et le tableau de bord *churn-api : supervision du service* sont décrits dans `monitoring/grafana/`
+(infrastructure as code, aucun réglage manuel). Il affiche la disponibilité, le débit, la latence p95,
+la part d'abonnés à risque élevé et les requêtes par niveau de risque.
+
+Ouvrir http://localhost:3000 (identifiant `admin`). Le mot de passe est lu dans le fichier `.env`,
+qui n'est jamais versionné ; `.env.exemple` documente la variable `GRAFANA_MOT_DE_PASSE`.
 
 ## Versions et retour arrière
 
