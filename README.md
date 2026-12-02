@@ -19,6 +19,7 @@ Binôme : Axelle LOGBO et Christopher TAPE – M2 Data Science & IA.
 | Tests | pytest | un test échoue |
 | Image | Docker Buildx (multi-étapes, non-root, healthcheck) | la construction échoue |
 | Test de fumée | curl sur `/sante` et `/predire` | le service ne répond pas |
+| Analyse de sécurité | Trivy 0.76.2 | une vulnérabilité critique corrigible est trouvée dans l'image |
 | Publication | GHCR (`sha-xxxxxxx`, version, `latest`) | – |
 | Supervision | Prometheus + règles d'alerte | – |
 
