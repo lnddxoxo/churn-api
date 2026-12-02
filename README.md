@@ -1,8 +1,56 @@
 # TP DevOps – Industrialiser un modèle de churn
 
-    python -m venv .venv && source .venv/bin/activate
+[![ci-cd-churn](https://github.com/lnddxoxo/churn-api/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/lnddxoxo/churn-api/actions/workflows/ci-cd.yml)
+
+API FastAPI qui estime la probabilité qu'un abonné résilie son offre, avec la chaîne de livraison complète :
+conteneur, intégration et livraison continues, supervision Prometheus et retour arrière par étiquette d'image.
+
+Binôme : Axelle LOGBO et Christopher TAPE – M2 Data Science & IA.
+
+**Compte rendu (Q1 à Q12)** : [docs/Compte_rendu_TP_DevOps_churn-api.pdf](docs/Compte_rendu_TP_DevOps_churn-api.pdf)
+
+## Chaîne de livraison
+
+| Étape | Outil | Bloque la livraison si… |
+|---|---|---|
+| Analyse statique | ruff | une règle est violée |
+| Entraînement | scikit-learn | le script échoue |
+| Porte de qualité | `src/porte_qualite.py` + `seuils.json` | AUC < 0,75 ou F1 < 0,35 |
+| Tests | pytest | un test échoue |
+| Image | Docker Buildx (multi-étapes, non-root, healthcheck) | la construction échoue |
+| Test de fumée | curl sur `/sante` et `/predire` | le service ne répond pas |
+| Publication | GHCR (`sha-xxxxxxx`, version, `latest`) | – |
+| Supervision | Prometheus + règles d'alerte | – |
+
+Le job `qualite` tourne à chaque push et pull request ; le job `image` seulement sur `main` et sur les étiquettes `v*.*.*`,
+en réutilisant le modèle validé par `qualite` (artefact du pipeline).
+
+## Lancer en local
+
+    python -m venv .venv && source .venv/bin/activate      # Windows : .venv\Scripts\activate
     pip install -r requirements-dev.txt
     python src/donnees.py && python -m src.entrainer && python src/porte_qualite.py
     ruff check . && pytest -q
+
+## API et supervision
+
     docker compose up -d --build        # API :8000, Prometheus :9090
+    curl localhost:8000/sante
     python src/generer_trafic.py http://localhost:8000/predire 120
+
+Requêtes PromQL utiles :
+
+| Indicateur | Requête |
+|---|---|
+| Débit | `sum(rate(churn_requetes_total[1m]))` |
+| Latence p95 | `histogram_quantile(0.95, sum(rate(churn_latence_secondes_bucket[1m])) by (le))` |
+| Part de risque élevé | `sum(rate(churn_requetes_total{resultat="eleve"}[5m])) / sum(rate(churn_requetes_total[5m]))` |
+| Disponibilité | `up{job="churn-api"}` |
+
+## Versions et retour arrière
+
+Les images sont publiées sur `ghcr.io/lnddxoxo/churn-api` (`1.0.0`, `1.1.0`, `latest`, `sha-…`).
+Pour revenir à une version précédente :
+
+    IMAGE=ghcr.io/lnddxoxo/churn-api:1.0.0 docker compose up -d --pull always api
+    curl localhost:8000/sante          # version_app = v1.0.0
